@@ -1,0 +1,75 @@
+{
+  "manifestVersion": 2,
+  "id": "shift-jis-composer",
+  "version": "0.2.0",
+  "displayName": "Meta狂氣~如同外神一样发言！！！",
+  "description": "在提交主界面与 Agent 侧栏输入时，把文本替换为 Shift-JIS 乱码；纯 ASCII 使用时间种子随机化，可选重排乱码字符位置，并在提交时发送提醒。",
+  "tags": [
+    "composer",
+    "encoding",
+    "fun"
+  ],
+  "engines": {
+    "studio": "^0.1.0"
+  },
+  "contributes": {
+    "settings": [
+      {
+        "id": "injectWhitespaceOnly",
+        "type": "boolean",
+        "label": "纯空白也注入随机乱码",
+        "description": "发送只包含空白的文本时，在末尾追加一段随机可见字符。默认关闭。",
+        "group": "随机乱码注入",
+        "suggestedOrder": 10,
+        "scope": "global",
+        "default": false,
+        "saveMode": "manual"
+      },
+      {
+        "id": "injectAttachmentsOnly",
+        "type": "boolean",
+        "label": "仅附件也注入随机乱码",
+        "description": "发送只有附件、没有文本的消息时，生成一段随机可见文本一并发送。默认关闭。",
+        "group": "随机乱码注入",
+        "suggestedOrder": 20,
+        "scope": "global",
+        "default": false,
+        "saveMode": "manual"
+      },
+      {
+        "id": "scramblePositions",
+        "type": "boolean",
+        "label": "随机重排乱码字符位置",
+        "description": "转换完成后使用时间种子随机打乱可见字符的位置，进一步降低还原原文的可能；空白和换行位置保持不变。默认关闭。",
+        "group": "乱码强化",
+        "suggestedOrder": 30,
+        "scope": "global",
+        "default": false,
+        "saveMode": "manual"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "client",
+      "runtime": "client",
+      "entry": "./client.js",
+      "capabilities": {
+        "composer.submitTransform": true,
+        "ui.notify": true
+      },
+      "contributes": {
+        "composerTransforms": [
+          {
+            "id": "shift-jis",
+            "surfaces": [
+              "narrative",
+              "agent"
+            ],
+            "suggestedOrder": 100
+          }
+        ]
+      }
+    }
+  ]
+}

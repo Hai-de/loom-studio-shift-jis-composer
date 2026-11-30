@@ -1,0 +1,14 @@
+{
+  "name": "loomstudio-shift-jis-composer",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Loom Studio extension that replaces composer submissions with Shift-JIS mojibake and sends a submit-time notification.",
+  "scripts": {
+    "check": "node --check client.js && node --test test/*.test.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=24.22.0"
+  }
+}
