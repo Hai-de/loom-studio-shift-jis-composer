@@ -1,9 +1,9 @@
 {
   "manifestVersion": 2,
   "id": "shift-jis-composer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Meta狂氣~如同外神一样发言！！！",
-  "description": "在提交主界面与 Agent 侧栏输入时，把文本替换为 Shift-JIS 乱码；纯 ASCII 使用时间种子随机化，可选重排乱码字符位置，并在提交时发送提醒。",
+  "description": "在提交主界面与 Agent 侧栏输入时，将文本转换为可叠加、可重排、可限定 ASCII 字符集的乱码，并支持换行数量控制与随机分块乱码。",
   "tags": [
     "composer",
     "encoding",
@@ -15,12 +15,81 @@
   "contributes": {
     "settings": [
       {
+        "id": "shiftJisEnabled",
+        "type": "boolean",
+        "label": "启用 Shift-JIS 乱码",
+        "description": "对非纯 ASCII 文本执行 UTF-8 字节 → Shift-JIS 解码转换。默认开启。",
+        "group": "乱码模式",
+        "suggestedOrder": 10,
+        "scope": "global",
+        "default": true,
+        "saveMode": "manual"
+      },
+      {
+        "id": "asciiMojibakeEnabled",
+        "type": "boolean",
+        "label": "启用有限 ASCII 乱码",
+        "description": "将所有非空白字符随机映射为有限的可见 ASCII 符号集。可以叠加在 Shift-JIS 之后。默认关闭。",
+        "group": "乱码模式",
+        "suggestedOrder": 20,
+        "scope": "global",
+        "default": false,
+        "saveMode": "manual"
+      },
+      {
+        "id": "scramblePositions",
+        "type": "boolean",
+        "label": "随机重排乱码字符位置",
+        "description": "使用时间种子随机打乱可见字符的位置，进一步降低还原原文的可能；空白和换行位置保持不变。默认关闭。",
+        "group": "乱码强化",
+        "suggestedOrder": 30,
+        "scope": "global",
+        "default": false,
+        "saveMode": "manual"
+      },
+      {
+        "id": "blockMojibakeEnabled",
+        "type": "boolean",
+        "label": "启用分块乱码",
+        "description": "在位置重排之后，再随机选择部分连续可见字符块替换为新的乱码，叠加在已有转换之上。默认关闭。",
+        "group": "乱码强化",
+        "suggestedOrder": 40,
+        "scope": "global",
+        "default": false,
+        "saveMode": "manual"
+      },
+      {
+        "id": "preserveLineBreaks",
+        "type": "boolean",
+        "label": "保留内容换行",
+        "description": "开启时保留并扩展原始换行；关闭时把换行替换为空格。默认开启。",
+        "group": "换行处理",
+        "suggestedOrder": 50,
+        "scope": "global",
+        "default": true,
+        "saveMode": "manual"
+      },
+      {
+        "id": "lineBreakCount",
+        "type": "number",
+        "label": "每个换行扩展为几个换行",
+        "description": "仅在“保留内容换行”开启时生效；每个原始换行会被替换为指定数量的换行符。",
+        "group": "换行处理",
+        "suggestedOrder": 60,
+        "scope": "global",
+        "default": 1,
+        "min": 1,
+        "max": 20,
+        "step": 1,
+        "saveMode": "manual"
+      },
+      {
         "id": "injectWhitespaceOnly",
         "type": "boolean",
         "label": "纯空白也注入随机乱码",
         "description": "发送只包含空白的文本时，在末尾追加一段随机可见字符。默认关闭。",
         "group": "随机乱码注入",
-        "suggestedOrder": 10,
+        "suggestedOrder": 70,
         "scope": "global",
         "default": false,
         "saveMode": "manual"
@@ -31,18 +100,7 @@
         "label": "仅附件也注入随机乱码",
         "description": "发送只有附件、没有文本的消息时，生成一段随机可见文本一并发送。默认关闭。",
         "group": "随机乱码注入",
-        "suggestedOrder": 20,
-        "scope": "global",
-        "default": false,
-        "saveMode": "manual"
-      },
-      {
-        "id": "scramblePositions",
-        "type": "boolean",
-        "label": "随机重排乱码字符位置",
-        "description": "转换完成后使用时间种子随机打乱可见字符的位置，进一步降低还原原文的可能；空白和换行位置保持不变。默认关闭。",
-        "group": "乱码强化",
-        "suggestedOrder": 30,
+        "suggestedOrder": 80,
         "scope": "global",
         "default": false,
         "saveMode": "manual"

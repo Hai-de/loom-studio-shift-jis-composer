@@ -1,8 +1,10 @@
 # Shift-JIS 发送器 — 需求规格
 
-> 状态：已实现 v0.2.0（基于 `composer.submitTransform` Client Extension 合同）。  
-> 目标目录：`extensions/shift-jis-composer/`  
-> 需求来源：用户 2026-11-30 确认的 1–7 项决策，以及后续新增的字符位置重排设置。
+> 状态：已实现 v0.3.0（基于 `composer.submitTransform` Client Extension 合同）。
+>
+> 目标目录：`extensions/shift-jis-composer/`
+>
+> 需求来源：用户确认的基础转换、字符位置重排、换行控制、有限 ASCII 映射和分块乱码需求。
 
 ## 1. 目标
 
@@ -100,6 +102,57 @@ new TextDecoder('shift_jis').decode(
 - 至少有两个可见字符时，必须实际改变字符顺序；
 - 只有发生转换/注入时才执行重排和通知。
 
+### 3.5 Shift-JIS 开关
+
+提供设置项 `shiftJisEnabled`，默认开启。
+
+- 开启时，非纯 ASCII 文本执行 UTF-8 字节 → Shift-JIS 解码；
+- 关闭时，该步保持原文本不变；
+- 纯 ASCII 的时间种子随机化仍然独立生效，避免英文原样通过。
+
+### 3.6 有限 ASCII 乱码
+
+提供设置项 `asciiMojibakeEnabled`，默认关闭。
+
+开启后，在 Shift-JIS 步骤之后，将所有非空白码点随机映射到固定可见 ASCII 字符集：
+
+```text
+!@#$%^&*()_+-=[]{};:,.<>/?\|~
+```
+
+- 空白、换行保持原位置；
+- 每个非空白字符映射为一个 ASCII 符号；
+- 结果只包含白名单 ASCII 符号和原有空白；
+- 使用时间种子随机化，不同发送结果不同；
+- 可以与 Shift-JIS、位置重排、分块乱码叠加。
+
+### 3.7 分块乱码
+
+提供设置项 `blockMojibakeEnabled`，默认关闭。
+
+开启后，在位置重排之后执行：
+
+- 从可见字符中随机选择若干连续块；
+- 使用时间种子为每块生成新的可见 Unicode 乱码字符；
+- 只替换部分可见内容，不全量覆盖；
+- 不改变空白和换行位置；
+- 可以叠加在 Shift-JIS、有限 ASCII、位置重排之上；
+- 保证至少产生一个可观测的字符块变化。
+
+### 3.8 换行控制
+
+提供两个设置项：
+
+- `preserveLineBreaks`：是否保留换行，默认开启；
+- `lineBreakCount`：每个原始换行扩展为几个换行，默认 1，范围 1–20。
+
+行为：
+
+- CRLF / CR 统一规范为 LF；
+- 开启保留时：每个原始 LF 替换为 `lineBreakCount` 个 LF；
+- 关闭保留时：每个原始换行替换为一个空格；
+- 换行控制在最终乱码层之后执行。
+
 ## 4. 通知
 
 触发条件：插件实际替换或注入了提交文本。
@@ -133,7 +186,7 @@ info
 
 - 纯 Client Module，无 Server Module。
 - Manifest v2。
-- 使用现成的扩展设置系统保存三个布尔配置项。
+- 使用现成的扩展设置系统保存布尔配置项和换行数量数字配置项。
 - 使用正式 host 能力 `composer.submitTransform`，不直接修改宿主 DOM。
 - 需要声明并申请：
   - `ui.notify`：发送站内通知；
@@ -182,6 +235,10 @@ module: client
 - 纯空白 + 有附件 + `injectWhitespaceOnly=false`：不注入，无通知。
 - 纯空白 + 有附件 + `injectWhitespaceOnly=true`：加入随机文本，并发送 info 通知。
 - `scramblePositions=true`：转换后的可见字符顺序被随机打乱，空白和换行位置不变，发送 info 通知。
+- `asciiMojibakeEnabled=true`：非空白字符全部变为白名单 ASCII 符号。
+- `blockMojibakeEnabled=true`：只有部分连续可见字符块被再次替换。
+- `preserveLineBreaks=false`：原换行变为空格。
+- `preserveLineBreaks=true` 且 `lineBreakCount=3`：每个原换行变为三个换行。
 
 ### 8.5 失败
 

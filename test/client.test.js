@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   activate,
+  applyLineBreakPolicy,
+  ASCII_MOJIBAKE_ALPHABET,
+  asciiMojibake,
+  blockMojibake,
   randomizeAscii,
   randomVisibleText,
   scrambleVisibleCharacters,
@@ -9,7 +13,16 @@ import {
   transformComposerText,
 } from '../client.js'
 
-const defaults = { injectWhitespaceOnly: false, injectAttachmentsOnly: false, scramblePositions: false }
+const defaults = {
+  shiftJisEnabled: true,
+  asciiMojibakeEnabled: false,
+  scramblePositions: false,
+  blockMojibakeEnabled: false,
+  preserveLineBreaks: true,
+  lineBreakCount: 1,
+  injectWhitespaceOnly: false,
+  injectAttachmentsOnly: false,
+}
 
 test('converts UTF-8 text through the Shift-JIS decoder', () => {
   assert.equal(shiftJisMojibake('你好，世界！'), '菴�螂ｽ�御ｸ也阜��')
@@ -34,6 +47,90 @@ test('generates only visible random text', () => {
     assert.ok(codePoint >= 0x3041)
     assert.ok(!(codePoint >= 0xd800 && codePoint <= 0xdfff))
   }
+})
+
+test('maps every non-whitespace character to the limited ASCII alphabet', () => {
+  const original = '你好 ABC\nこんにちは'
+  const output = asciiMojibake(original, 12345)
+  assert.notEqual(output, original)
+  assert.equal(Array.from(output).length, Array.from(original).length)
+  for (let index = 0; index < original.length; index += 1) {
+    if (/\s/.test(original[index])) assert.equal(output[index], original[index])
+    else assert.ok(ASCII_MOJIBAKE_ALPHABET.includes(output[index]))
+  }
+  assert.equal(asciiMojibake(original, 12345), output)
+  assert.notEqual(asciiMojibake(original, 54321), output)
+})
+
+test('corrupts only random visible blocks and preserves line structure', () => {
+  const original = 'abcdefghij klmnopqrst\nuvwxyz0123456789'
+  const output = blockMojibake(original, 98765)
+  assert.notEqual(output, original)
+  assert.equal(Array.from(output).length, Array.from(original).length)
+  let changed = 0
+  let visible = 0
+  const originalCharacters = Array.from(original)
+  const outputCharacters = Array.from(output)
+  for (let index = 0; index < originalCharacters.length; index += 1) {
+    if (/\s/.test(originalCharacters[index])) assert.equal(outputCharacters[index], originalCharacters[index])
+    else {
+      visible += 1
+      if (originalCharacters[index] !== outputCharacters[index]) changed += 1
+    }
+  }
+  assert.ok(changed > 0)
+  assert.ok(changed < visible)
+  assert.equal(blockMojibake(original, 98765), output)
+  assert.notEqual(blockMojibake(original, 11111), output)
+})
+
+test('applies configurable line break preservation and expansion', () => {
+  assert.equal(
+    applyLineBreakPolicy('a\r\nb\nc', { preserveLineBreaks: true, lineBreakCount: 2 }),
+    'a\n\nb\n\nc',
+  )
+  assert.equal(
+    applyLineBreakPolicy('a\r\nb\nc', { preserveLineBreaks: false, lineBreakCount: 5 }),
+    'a b c',
+  )
+  assert.equal(
+    transformComposerText('あ\r\nい', 0, { ...defaults, shiftJisEnabled: false, lineBreakCount: 3 }, 1),
+    'あ\n\n\nい',
+  )
+  assert.equal(
+    transformComposerText('あ\r\nい', 0, { ...defaults, shiftJisEnabled: false, preserveLineBreaks: false }, 1),
+    'あ い',
+  )
+})
+
+test('can disable Shift-JIS while enabling the new ASCII mojibake layer', () => {
+  assert.equal(transformComposerText('你好', 0, { ...defaults, shiftJisEnabled: false }, 1), undefined)
+  const output = transformComposerText('你好 ABC', 0, {
+    ...defaults,
+    shiftJisEnabled: false,
+    asciiMojibakeEnabled: true,
+  }, 123)
+  for (const character of output) {
+    if (!/\s/.test(character)) assert.ok(ASCII_MOJIBAKE_ALPHABET.includes(character))
+  }
+  assert.equal(output.includes('你好'), false)
+})
+
+test('stacks ASCII mojibake, position scrambling, and block mojibake', () => {
+  const output = transformComposerText('你好，世界！', 0, {
+    ...defaults,
+    asciiMojibakeEnabled: true,
+    scramblePositions: true,
+    blockMojibakeEnabled: true,
+  }, 456)
+  assert.notEqual(output, '菴�螂ｽ�御ｸ也阜��')
+  assert.equal(Array.from(output).length, Array.from('菴�螂ｽ�御ｸ也阜��').length)
+  assert.equal(transformComposerText('你好，世界！', 0, {
+    ...defaults,
+    asciiMojibakeEnabled: true,
+    scramblePositions: true,
+    blockMojibakeEnabled: true,
+  }, 456), output)
 })
 
 test('scrambles visible character positions while preserving whitespace and line structure', () => {
@@ -102,4 +199,14 @@ test('registers the transform and sends the exact submit-time info notification'
   assert.notEqual(scrambled.content, '菴�螂ｽ�御ｸ也阜��')
   assert.equal(scrambled.content.length, '菴�螂ｽ�御ｸ也阜��'.length)
   assert.equal(notifications.length, 3)
+
+  settingsHandler([
+    { key: 'shiftJisEnabled', value: false },
+    { key: 'lineBreakCount', value: 3 },
+    { key: 'preserveLineBreaks', value: true },
+  ])
+  assert.deepEqual(registered.transform({ surface: 'narrative', content: 'あ\nい', attachmentCount: 0 }), {
+    content: 'あ\n\n\nい',
+  })
+  assert.equal(notifications.length, 4)
 })
